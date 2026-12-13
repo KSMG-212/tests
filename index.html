@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testportal Reserve</title>
+<meta name="claude:search" content="Startseite für Online-Tests einer Schule. Schülerinnen und Schüler geben ihren persönlichen Code ein und sehen nur den Test ihrer Klasse, der heute freigeschaltet ist. Schlichte Karte auf grauem Grund mit grossem Startknopf. Testportal, Prüfungsstart.">
+<style>
+/* VOICE ruhig, schulisch
+   IDEA ein Türschild vor dem Prüfungszimmer: Code zeigen, Tür geht auf
+   PICTURE eine weisse Karte mit grossem Code-Feld, danach grosse Testknöpfe
+   COLOUR Pultgrau, Papierweiss, Tintenblau als Akzent
+   TYPE Times für den Titel wie auf den Testblättern, Helvetica für alles andere */
+:root{color-scheme:light dark;--desk:light-dark(#e6e7ea,#2a2c31);--ink:light-dark(#1b1c1f,#ececf0);--act:#1f3fa8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:17px/1.5 "Helvetica Neue",Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.card{background:#fff;color:#1b1c1f;width:min(520px,100%);padding:36px 32px 30px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 12px 30px rgba(0,0,0,.14)}
+h1{font:400 32px/1.1 "Times New Roman",Times,serif;margin:0 0 4px}
+.sub{color:#555;margin:0 0 24px}
+label{display:block;font-weight:600;margin-bottom:8px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+#code{width:160px;font:28px Menlo,"DejaVu Sans Mono",monospace;letter-spacing:.12em;text-align:center;padding:8px 12px;border:2px solid #9aa0aa;border-radius:6px;color:#1b1c1f;background:#fff}
+#code:focus{outline:3px solid #7d97e8;border-color:var(--act)}
+.btn{min-height:52px;padding:0 22px;border:0;border-radius:6px;background:var(--act);color:#fff;font:600 17px "Helvetica Neue",Arial,sans-serif;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+.btn:focus-visible{outline:3px solid #7d97e8;outline-offset:2px}
+.btn.ghost{background:transparent;color:var(--act);border:2px solid var(--act)}
+.err{color:#b3261e;min-height:1.4em;margin-top:10px;font-size:15px}
+.hint{font-size:14px;color:#555;margin-top:6px}
+#tests{display:none}
+.who{font-size:15px;color:#555;margin:0 0 16px}
+.t{display:block;border:2px solid var(--act);border-radius:8px;padding:16px 18px;margin:0 0 12px;text-decoration:none;color:#1b1c1f}
+.t b{display:block;font-size:21px;color:var(--act)}
+.t span{font-size:14px;color:#555}
+.none{padding:18px;border:1px dashed #9aa0aa;border-radius:8px;color:#555}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Testportal <span style="font-size:18px;color:#b3261e;font-family:Helvetica,Arial,sans-serif;vertical-align:middle">Reserve</span></h1>
+  <p class="sub" id="today"></p>
+  <section id="login">
+    <label for="code">Dein Code (4 Zeichen)</label>
+    <div class="row"><input id="code" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><button class="btn" id="go">Weiter</button></div>
+    <div class="err" id="err"></div>
+    <p class="hint">Gross- und Kleinbuchstaben genau so eingeben, wie sie auf deinem Zettel stehen.</p>
+  </section>
+  <section id="tests">
+    <p class="who" id="who"></p>
+    <div id="list"></div>
+    <p class="hint">Im Test gibst du deinen Code nochmals ein.</p>
+    <button class="btn ghost" id="back" style="margin-top:10px">Anderer Code</button>
+  </section>
+</main>
+<script>
+{
+// ---------- Einstellungen: Klassen (Nummernbereiche) und Tests ----------
+const CLASSES = [
+  { k: "B3a", from: 1, to: 15 },
+  { k: "B3b", from: 16, to: 27 },
+  { k: "Test", from: 28, to: 30, test: true },
+  { k: "B1a", from: 31, to: 42 },
+  { k: "Test B1a", from: 43, to: 45, test: true }
+];
+// date: Tag, an dem der Test erscheint (JJJJ-MM-TT); classes: für wen
+const TESTS = [
+  { title: "Englisch Wörtertest", classes: ["B3a", "B3b"], date: "2026-12-14", url: "woertertest/" },
+  { title: "ICT Übungstest Turtle", classes: ["B3a", "B3b"], date: "2026-12-15", url: "ict/" }
+];
+const CH = [1168913587, 887279796, 3454345644, 1923502571, 966465401, 2445194472, 2517028480, 2591426330, 1966660851, 2602627349, 1664942850, 562362263, 400780630, 2890311422, 1328742062, 199807497, 218354684, 3071280341, 3755857897, 1948146556, 350354416, 3853888477, 516435129, 3341956807, 4269552346, 3819896744, 2924151946, 2279329173, 206601453, 3259033983, 3199131324, 4051379061, 2023610558, 1521230980, 2284103225, 134322977, 1672544070, 2759712285, 3893503569, 4123979389, 2452010366, 390767743, 4007862785, 2612039441, 1584473151];
+// -----------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const fnv = s => { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(s)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h; };
+const d = new Date(), p2 = x => String(x).padStart(2, "0");
+const TODAY = d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+const fmt = s => s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(2, 4);
+const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+$("today").textContent = WD[d.getDay()] + " " + fmt(TODAY);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function show(code){
+  const n = CH.indexOf(fnv("wt|" + code)) + 1;
+  if (!n) { $("err").textContent = "Dieser Code stimmt nicht. Prüfe Gross- und Kleinbuchstaben."; return; }
+  const c = CLASSES.find(c => n >= c.from && n <= c.to) || { k: "?" };
+  // Testcodes sehen alle Tests ab heute, Schüler nur die Tests ihrer Klasse von heute
+  const list = TESTS.filter(t => c.test ? t.date >= TODAY : (t.date === TODAY && t.classes.includes(c.k)))
+                    .sort((a, b) => a.date.localeCompare(b.date));
+  $("who").textContent = c.test ? "Testcode · Vorschau aller Tests ab heute" : "Klasse " + c.k;
+  $("list").innerHTML = list.length ? list.map(t => `<a class="t" href="${esc(t.url)}" target="_top"><b>${esc(t.title)}</b><span>${esc(t.classes.join(", "))} · ${t.date === TODAY ? "heute" : esc(fmt(t.date))}</span></a>`).join("")
+    : `<div class="none">Heute ist für dich kein Test freigeschaltet.</div>`;
+  $("login").style.display = "none"; $("tests").style.display = "block"; $("err").textContent = "";
+}
+$("go").addEventListener("click", () => show($("code").value.trim()));
+$("code").addEventListener("keydown", e => { if (e.key === "Enter") show($("code").value.trim()); });
+$("back").addEventListener("click", () => { $("tests").style.display = "none"; $("login").style.display = "block"; $("code").value = ""; $("code").focus(); });
+}
+</script>
+</body>
+</html>
