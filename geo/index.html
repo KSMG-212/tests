@@ -50,7 +50,13 @@ button{font:inherit;cursor:pointer}
 .rn.set{color:var(--pen);font-weight:700}
 .hint{position:absolute;font:9px/1.25 Arial,sans-serif;color:#5b6470;background:#f3f6ff;border:1px solid #c9d4f3;border-radius:4px;padding:4px 6px}
 .mapbox{position:absolute}
-.mapbox svg{width:100%;height:100%;display:block;touch-action:manipulation;overflow:hidden}
+.mapbox svg{width:100%;height:100%;display:block;touch-action:none;overflow:hidden}
+.mapbox .cty{cursor:pointer}
+.mapbox .noev{pointer-events:none}
+.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.zoom button{width:34px;height:34px;border-radius:6px;border:1.2px solid #9aa0aa;background:#fff;font:bold 18px Arial,sans-serif;color:#1b1c1f;padding:0}
+.zoom button.w{width:auto;height:26px;font:11px Arial,sans-serif;padding:0 6px}
+.mapmsg{position:absolute;left:8px;bottom:8px;font:11px Arial,sans-serif;background:rgba(255,255,255,.92);border:1px solid #c9d4f3;border-radius:4px;padding:3px 6px;color:#1b1c1f;pointer-events:none}
 .chips{position:absolute;display:flex;flex-wrap:wrap;gap:4px}
 .chip{min-width:26px;height:22px;border-radius:11px;border:1.2px solid #9aa0aa;background:#fff;font:11px Arial,sans-serif;padding:0 5px}
 .chip.on{background:var(--act);color:#fff;border-color:var(--act)}
@@ -2447,46 +2453,131 @@ html += mapSheet(3, "Karte 3 – Staaten Europas (Aufgabe 5)", "");
 nav += `<a class="map" href="#k1">Karte 1</a><a class="map" href="#k2">Karte 2</a><a class="map" href="#k3">Karte 3</a><span class="sp"></span><span class="info" id="cnt2"></span>`;
 $("pages").innerHTML = html; $("bar").innerHTML = nav;
 
-/* Karte 3 als Vektorkarte zum Antippen */
+/* Karte 3 als Vektorkarte: Land antippen (Nummer kommt in die Landesmitte), Zoom, kein automatisches Weiterspringen.
+   QR-Format unverändert: pins = {Nummer: [x, y]} in Karteneinheiten (Punkt liegt immer im gewählten Land). */
 const V = A.view;
+const PT3 = { MCO: [-152.3, 221.7], VAT: [-52.9, 279.4] };   // Mikrostaaten ohne Fläche (gleich wie in der Auswertung)
 function map3svg(){
   let s = `<svg viewBox="${V.join(" ")}" id="m3" role="img" aria-label="Karte 3 Staaten Europas"><rect x="${V[0]}" y="${V[1]}" width="${V[2]}" height="${V[3]}" fill="#e3e3e3"/>`;
-  for (const d of Object.values(A.cty)) s += `<path d="${d}" fill="#fff" stroke="#222" stroke-width="0.55" stroke-linejoin="round"/>`;
-  s += `<path d="${A.maskLand}" fill="#fff"/><path d="${A.maskSea}" fill="#e3e3e3"/>`;
-  for (const d of Object.values(A.lakes)) s += `<path d="${d}" fill="#e3e3e3" stroke="#222" stroke-width="0.3"/>`;
-  for (const [x, y] of A.caps) s += `<circle cx="${x}" cy="${y}" r="2.6" fill="#000"/>`;
+  for (const [iso, d] of Object.entries(A.cty)) s += `<path class="cty" data-iso="${iso}" d="${d}" fill="#fff" stroke="#222" stroke-width="0.55" stroke-linejoin="round"/>`;
+  s += `<path class="noev" d="${A.maskLand}" fill="#fff"/><path class="noev" d="${A.maskSea}" fill="#e3e3e3"/>`;
+  for (const d of Object.values(A.lakes)) s += `<path class="noev" d="${d}" fill="#e3e3e3" stroke="#222" stroke-width="0.3"/>`;
+  for (const [x, y] of A.caps) s += `<circle class="noev" cx="${x}" cy="${y}" r="2.6" fill="#000"/>`;
   for (const n of A.nums) {
-    if (n.ax != null) s += `<line x1="${n.x}" y1="${n.y}" x2="${n.ax}" y2="${n.ay}" stroke="#1f5fbf" stroke-width="1.2"/>`;
-    s += `<text x="${n.x}" y="${n.y+5}" font-size="22" font-weight="bold" fill="#1f5fbf" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="4">${n.t}</text>`;
+    if (n.ax != null) s += `<line class="noev" x1="${n.x}" y1="${n.y}" x2="${n.ax}" y2="${n.ay}" stroke="#1f5fbf" stroke-width="1.2"/>`;
+    s += `<text class="noev" x="${n.x}" y="${n.y+5}" font-size="22" font-weight="bold" fill="#1f5fbf" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="4">${n.t}</text>`;
   }
-  s += `<rect x="${V[0]}" y="${V[1]}" width="${V[2]}" height="${V[3]}" fill="none" stroke="#222" stroke-width="2"/><g id="pins"></g></svg>`;
+  for (const [iso, p] of Object.entries(PT3)) s += `<circle class="cty" data-iso="${iso}" cx="${p[0]}" cy="${p[1]}" r="5" fill="#fff" stroke="#222" stroke-width="1.2"/>`;
+  s += `<rect class="noev" x="${V[0]}" y="${V[1]}" width="${V[2]}" height="${V[3]}" fill="none" stroke="#222" stroke-width="2"/><g id="pins" class="noev"></g></svg>`;
   return s;
 }
 { const ly = document.querySelector('.ly[data-k="3"]');
   const top = 104, mh = LH - top - 12, mw = mh * V[2] / V[3];
-  ly.innerHTML = `<div class="chips" id="chips" style="left:40px;top:48px;width:${LW-80}px"></div><div class="mapbox" style="left:${(LW-mw)/2}px;top:${top}px;width:${mw}px;height:${mh}px">${map3svg()}</div>`; }
+  ly.innerHTML = `<div class="chips" id="chips" style="left:40px;top:48px;width:${LW-80}px"></div><div class="mapbox" id="mbox" style="left:${(LW-mw)/2}px;top:${top}px;width:${mw}px;height:${mh}px">${map3svg()}<div class="zoom"><button id="zin" aria-label="Karte vergrössern">+</button><button id="zout" aria-label="Karte verkleinern">−</button><button class="w" id="zall">ganz</button></div><div class="mapmsg" id="mapmsg"></div></div>`; }
+// Geometrie: Punkt im Land, nächstes Land, Landesmitte
+const gctx = document.createElement("canvas").getContext("2d"), GP = {}, MID = {};
+const gpath = iso => GP[iso] || (GP[iso] = new Path2D(A.cty[iso]));
+function bbox(iso){ const n = (A.cty[iso].match(/-?\d+(\.\d+)?/g) || []).map(Number), xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+let SMALL = null;   // Kleinstaaten (Ausdehnung < 25 Karteneinheiten) haben Vorrang, wenn man sehr nah bei ihnen tippt
+function isoAt(x, y, tol, smallOnly){
+  for (const [iso, p] of Object.entries(PT3)) if (Math.hypot(x - p[0], y - p[1]) <= Math.max(7, tol)) return iso;
+  if (!SMALL) SMALL = Object.keys(A.cty).filter(iso => { const b = bbox(iso); return Math.max(b[2] - b[0], b[3] - b[1]) < 25; });
+  if (tol > 0) { const r = Math.max(3, tol * .6); for (const iso of SMALL) { const pp = gpath(iso); if (gctx.isPointInPath(pp, x, y)) return iso; gctx.lineWidth = 2 * r; if (gctx.isPointInStroke(pp, x, y)) return iso; } }
+  if (smallOnly) return null;
+  for (const iso in A.cty) if (gctx.isPointInPath(gpath(iso), x, y)) return iso;
+  for (let w = 2; w <= tol; w += 2) { gctx.lineWidth = 2 * w; for (const iso in A.cty) if (gctx.isPointInStroke(gpath(iso), x, y)) return iso; }
+  return null;
+}
+function middle(iso){   // Punkt im Land mit grösstem Abstand zur Grenze (Raster + Abstandssuche)
+  if (PT3[iso]) return PT3[iso];
+  if (MID[iso]) return MID[iso];
+  const p = gpath(iso), b = bbox(iso), N = 28; let best = null, bd = -1;
+  const x0 = Math.max(b[0], V[0] + 8), y0 = Math.max(b[1], V[1] + 8), x1 = Math.min(b[2], V[0] + V[2] - 8), y1 = Math.min(b[3], V[1] + V[3] - 8);
+  const ML = GP._ml || (GP._ml = new Path2D(A.maskLand)), MS = GP._ms || (GP._ms = new Path2D(A.maskSea));
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const x = x0 + (x1 - x0) * i / N, y = y0 + (y1 - y0) * j / N; if (!gctx.isPointInPath(p, x, y) || gctx.isPointInPath(ML, x, y) || gctx.isPointInPath(MS, x, y)) continue;
+    let lo = 0, hi = Math.max(x1 - x0, y1 - y0); for (let k = 0; k < 9; k++) { const m = (lo + hi) / 2; gctx.lineWidth = 2 * m; if (gctx.isPointInStroke(p, x, y)) hi = m; else lo = m; }
+    if (lo > bd) { bd = lo; best = [x, y]; }
+  }
+  if (!best) return null;
+  return MID[iso] = [Math.round(best[0] * 10) / 10, Math.round(best[1] * 10) / 10];
+}
+const pinIso = p => isoAt(p[0], p[1], 0) || isoAt(p[0], p[1], 6);
+// Zoom und Verschieben (viewBox)
+let vb = V.slice();
+function setVB(n){
+  const w = Math.min(V[2], Math.max(V[2] / 8, n[2])), h = w * V[3] / V[2];
+  const x = Math.min(V[0] + V[2] - w, Math.max(V[0], n[0])), y = Math.min(V[1] + V[3] - h, Math.max(V[1], n[1]));
+  vb = [x, y, w, h]; $("m3").setAttribute("viewBox", vb.join(" ")); drawPins();
+}
+function zoomAt(f, cx, cy){ const w = vb[2] / f, h = vb[3] / f; setVB([cx - (cx - vb[0]) / f, cy - (cy - vb[1]) / f, w, h]); }
+function toMap(cx, cy){ const svg = $("m3"), pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
 let curPin = 15;
+function mapMsg(t){ const m = $("mapmsg"); if (m) { m.textContent = t; m.style.display = t ? "" : "none"; } }
 function drawPins(){
   const g = $("pins"); if (!g) return;
-  g.innerHTML = Object.entries(st.pins).map(([n, p]) => `<g><circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#1f3fa8"/><text x="${p[0]}" y="${p[1]-9}" font-size="22" font-weight="bold" fill="#1f3fa8" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">${n}</text></g>`).join("");
-  $("chips").innerHTML = `<span style="font:11px Arial;align-self:center;margin-right:4px">Nummer wählen, dann auf die Karte tippen:</span>` + Array.from({length: 23}, (_, i) => i + 15).map(n => `<button class="chip ${n === curPin ? "on" : ""} ${st.pins[n] ? "set" : ""}" data-pin="${n}">${n}</button>`).join("") + `<button class="chip" id="unpin">Nummer ${curPin} entfernen</button>`;
+  const k = vb[2] / V[2], fs = 22 * Math.max(k, .3), by = {};
+  for (const [n, p] of Object.entries(st.pins)) { const iso = (st.piso && st.piso[n]) || pinIso(p); if (iso) by[iso] = n; }
+  document.querySelectorAll("#m3 .cty").forEach(el => { const n = by[el.dataset.iso]; el.setAttribute("fill", n ? (+n === curPin ? "#9fbcf5" : "#cfdcfa") : "#fff"); });
+  g.innerHTML = Object.entries(st.pins).map(([n, p]) => `<text x="${p[0]}" y="${p[1] + fs * .36}" font-size="${fs}" font-weight="bold" fill="#1f3fa8" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="${fs * .2}">${n}</text>`).join("");
+  $("chips").innerHTML = `<span style="font:11px Arial;align-self:center;margin-right:4px">Nummer wählen, dann das Land antippen (nochmals antippen = entfernen):</span>` + Array.from({length: 23}, (_, i) => i + 15).map(n => `<button class="chip ${n === curPin ? "on" : ""} ${st.pins[n] ? "set" : ""}" data-pin="${n}">${n}</button>`).join("") + `<button class="chip" id="unpin">Nummer ${curPin} entfernen</button>`;
   document.querySelectorAll(".rn").forEach(b => { const n = +b.dataset.go; b.classList.toggle("set", !!st.pins[n]); b.innerHTML = n + (st.pins[n] ? ` <svg width="8" height="10" viewBox="0 0 8 10"><path d="M4 10 L0.6 4.6 A3.4 3.4 0 1 1 7.4 4.6 Z" fill="#1f3fa8"/></svg>` : ""); });
 }
 $("pages").addEventListener("click", e => {
-  const c = e.target.closest("[data-pin]"); if (c) { curPin = +c.dataset.pin; drawPins(); return; }
-  if (e.target.id === "unpin") { if (st.done) return; delete st.pins[curPin]; save(); drawPins(); return; }
+  const c = e.target.closest("[data-pin]"); if (c) { curPin = +c.dataset.pin; mapMsg(""); drawPins(); return; }
+  if (e.target.id === "unpin") { if (st.done) return; delete st.pins[curPin]; if (st.piso) delete st.piso[curPin]; save(); drawPins(); count(); return; }
+  if (e.target.id === "zin") { zoomAt(1.6, vb[0] + vb[2] / 2, vb[1] + vb[3] / 2); return; }
+  if (e.target.id === "zout") { zoomAt(1 / 1.6, vb[0] + vb[2] / 2, vb[1] + vb[3] / 2); return; }
+  if (e.target.id === "zall") { setVB(V.slice()); return; }
   const g = e.target.closest("[data-go]"); if (g) { curPin = +g.dataset.go; drawPins(); $("k3").scrollIntoView({behavior: "smooth"}); return; }
 });
-let pd = null;
-$("pages").addEventListener("pointerdown", e => { pd = [e.clientX, e.clientY]; });
-$("pages").addEventListener("pointerup", e => {
-  const svg = e.target.closest("#m3"); if (!svg || st.done || !pd || Math.hypot(e.clientX - pd[0], e.clientY - pd[1]) > 10) return;
-  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
-  const q = pt.matrixTransform(svg.getScreenCTM().inverse());
-  st.pins[curPin] = [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]; save();
-  if (curPin < 37 && !st.pins[curPin + 1]) curPin++;
-  drawPins(); count();
+function tapMap(cx, cy, hit){
+  if (st.done) return;
+  const q = toMap(cx, cy), tol = 14 * vb[2] / V[2] + 2;
+  let iso = isoAt(q.x, q.y, tol, true);                 // Kleinstaat ganz in der Nähe?
+  if (!iso) iso = hit || isoAt(q.x, q.y, tol);          // sonst das sichtbar angetippte Land, im Meer das nächste
+  if (!iso) { mapMsg("Kein Land getroffen – bitte direkt ins Land tippen oder mit + vergrössern."); return; }
+  st.piso = st.piso || {};
+  const own = Object.keys(st.pins).find(n => ((st.piso[n]) || pinIso(st.pins[n])) === iso);
+  if (own && +own === curPin) { delete st.pins[own]; delete st.piso[own]; mapMsg(`Nummer ${own} entfernt.`); }
+  else {
+    if (own) { delete st.pins[own]; delete st.piso[own]; }
+    st.pins[curPin] = middle(iso) || [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]; st.piso[curPin] = iso;
+    mapMsg(own ? `Nummer ${curPin} gesetzt (Nummer ${own} war vorher dort und wurde entfernt).` : `Nummer ${curPin} gesetzt.`);
+  }
+  save(); drawPins(); count();
+}
+// Gesten auf der Karte: Tippen, Ziehen (verschieben), zwei Finger (zoomen)
+const ptrs = new Map(); let gest = null;
+$("pages").addEventListener("pointerdown", e => {
+  if (!e.target.closest("#m3")) return;
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  try { e.target.closest("#m3").setPointerCapture(e.pointerId); } catch (x) {}
+  if (ptrs.size === 1) gest = { tap: true, x: e.clientX, y: e.clientY, vb: vb.slice() };
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gest = { tap: false, d: Math.hypot(a[0] - b[0], a[1] - b[1]), vb: vb.slice(), mid: toMap((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) }; }
 });
+$("pages").addEventListener("pointermove", e => {
+  if (!ptrs.has(e.pointerId) || !gest) return;
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  const r = $("m3").getBoundingClientRect(), s = gest.vb[2] / r.width;
+  if (ptrs.size === 1) {
+    const dx = e.clientX - gest.x, dy = e.clientY - gest.y;
+    if (Math.hypot(dx, dy) > 10) gest.tap = false;
+    if (!gest.tap && gest.vb[2] < V[2]) setVB([gest.vb[0] - dx * s, gest.vb[1] - dy * s, gest.vb[2], gest.vb[3]]);
+  } else if (ptrs.size === 2 && gest.d) {
+    const [a, b] = [...ptrs.values()], f = Math.hypot(a[0] - b[0], a[1] - b[1]) / gest.d, w = gest.vb[2] / f;
+    const m = gest.mid; setVB([m.x - (m.x - gest.vb[0]) / f, m.y - (m.y - gest.vb[1]) / f, w, w * V[3] / V[2]]);
+  }
+});
+const endPtr = e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (e.type === "pointerup" && gest && gest.tap && ptrs.size === 0) { const t = document.elementFromPoint(e.clientX, e.clientY), c = t && t.closest && t.closest("#m3 .cty"); tapMap(e.clientX, e.clientY, c ? c.dataset.iso : null); }
+  if (ptrs.size === 0) gest = null; else if (gest) gest.tap = false;
+};
+$("pages").addEventListener("pointerup", endPtr);
+$("pages").addEventListener("pointercancel", endPtr);
 
 /* Eingabefelder */
 const CKSVG = on => `<svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="5.4" fill="none" stroke="#000" stroke-width="1.1"/>${on ? `<path d="M7 7 L19 19 M19 7 L7 19" stroke="#1f3fa8" stroke-width="2.4" stroke-linecap="round"/>` : ""}</svg>`;
