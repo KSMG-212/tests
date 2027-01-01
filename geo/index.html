@@ -59,9 +59,10 @@ button{font:inherit;cursor:pointer}
 .mapmsg{position:absolute;left:8px;bottom:8px;font:11px Arial,sans-serif;background:rgba(255,255,255,.92);border:1px solid #c9d4f3;border-radius:4px;padding:3px 6px;color:#1b1c1f;pointer-events:none}
 .chips{position:absolute;display:flex;flex-wrap:wrap;gap:4px}
 .chip{min-width:26px;height:22px;border-radius:11px;border:1.2px solid #9aa0aa;background:#fff;font:11px Arial,sans-serif;padding:0 5px}
-.chip.on{background:var(--act);color:#fff;border-color:var(--act)}
-.chip.set{border-color:var(--act);color:var(--act);font-weight:700}
-.chip.on.set{color:#fff}
+/* Nummern: weiss = offen, gelb = gewählt (noch nicht auf der Karte), blau = auf der Karte – Wunsch Lehrperson 01.01.27 */
+.chip.set{background:#1f3fa8;border-color:#1f3fa8;color:#fff;font-weight:700}
+.chip.on{background:#ffd54a;border:2px solid #b07d00;color:#1b1c1f;font-weight:700}
+.chip.on.set{background:#1f3fa8;color:#fff;box-shadow:0 0 0 2px #ffd54a}
 .actions{width:min(900px,calc(100% - 32px));margin:20px auto 0;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .ov{position:fixed;inset:0;background:rgba(20,22,28,.55);display:none;place-items:center;padding:20px;z-index:10}
 .ov.on{display:grid}
@@ -2521,11 +2522,11 @@ function drawPins(){
   for (const [n, p] of Object.entries(st.pins)) { const iso = (st.piso && st.piso[n]) || pinIso(p); if (iso) by[iso] = n; }
   document.querySelectorAll("#m3 .cty").forEach(el => { const n = by[el.dataset.iso]; el.setAttribute("fill", n ? (+n === curPin ? "#9fbcf5" : "#cfdcfa") : "#fff"); });
   g.innerHTML = Object.entries(st.pins).map(([n, p]) => `<text x="${p[0]}" y="${p[1] + fs * .36}" font-size="${fs}" font-weight="bold" fill="#1f3fa8" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="${fs * .2}">${n}</text>`).join("");
-  $("chips").innerHTML = `<span style="font:11px Arial;align-self:center;margin-right:4px">Nummer wählen, dann das Land antippen (nochmals antippen = entfernen):</span>` + Array.from({length: 23}, (_, i) => i + 15).map(n => `<button class="chip ${n === curPin ? "on" : ""} ${st.pins[n] ? "set" : ""}" data-pin="${n}">${n}</button>`).join("") + `<button class="chip" id="unpin">Nummer ${curPin} entfernen</button>`;
+  $("chips").innerHTML = `<span style="font:11px Arial;align-self:center;margin-right:4px">Nummer wählen (<b style="background:#ffd54a;padding:0 3px;border-radius:3px">gelb</b>), dann das Land antippen. <b style="color:#1f3fa8">Blau</b> = schon auf der Karte (Land nochmals antippen = entfernen):</span>` + Array.from({length: 23}, (_, i) => i + 15).map(n => `<button class="chip ${n === curPin ? "on" : ""} ${st.pins[n] ? "set" : ""}" data-pin="${n}">${n}</button>`).join("") + `<button class="chip" id="unpin">Nummer ${curPin} entfernen</button>`;
   document.querySelectorAll(".rn").forEach(b => { const n = +b.dataset.go; b.classList.toggle("set", !!st.pins[n]); b.innerHTML = n + (st.pins[n] ? ` <svg width="8" height="10" viewBox="0 0 8 10"><path d="M4 10 L0.6 4.6 A3.4 3.4 0 1 1 7.4 4.6 Z" fill="#1f3fa8"/></svg>` : ""); });
 }
 $("pages").addEventListener("click", e => {
-  const c = e.target.closest("[data-pin]"); if (c) { curPin = +c.dataset.pin; mapMsg(""); drawPins(); return; }
+  const c = e.target.closest("[data-pin]"); if (c) { curPin = +c.dataset.pin; mapMsg(st.pins[curPin] ? `Nummer ${curPin} ist schon auf der Karte. Zum Entfernen ihr Land nochmals antippen.` : `Nummer ${curPin} gewählt – jetzt das Land antippen.`); drawPins(); return; }
   if (e.target.id === "unpin") { if (st.done) return; delete st.pins[curPin]; if (st.piso) delete st.piso[curPin]; save(); drawPins(); count(); return; }
   if (e.target.id === "zin") { zoomAt(1.6, vb[0] + vb[2] / 2, vb[1] + vb[3] / 2); return; }
   if (e.target.id === "zout") { zoomAt(1 / 1.6, vb[0] + vb[2] / 2, vb[1] + vb[3] / 2); return; }
@@ -2557,10 +2558,12 @@ function tapMap(cx, cy, hit){
   st.piso = st.piso || {};
   const own = Object.keys(st.pins).find(n => ((st.piso[n]) || pinIso(st.pins[n])) === iso);
   if (own && +own === curPin) { delete st.pins[own]; delete st.piso[own]; mapMsg(`Nummer ${own} entfernt.`); }
+  else if (own) { mapMsg(`Hier steht schon Nummer ${own}. Zum Ändern zuerst Nummer ${own} wählen und das Land nochmals antippen.`); return; }
+  else if (!curPin) { mapMsg("Zuerst oben eine Nummer wählen."); return; }
+  else if (st.pins[curPin]) { mapMsg(`Nummer ${curPin} ist schon auf der Karte. Zum Ändern zuerst ihr Land nochmals antippen (entfernen).`); return; }
   else {
-    if (own) { delete st.pins[own]; delete st.piso[own]; }
     st.pins[curPin] = middle(iso) || [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]; st.piso[curPin] = iso;
-    mapMsg(own ? `Nummer ${curPin} gesetzt (Nummer ${own} war vorher dort und wurde entfernt).` : `Nummer ${curPin} gesetzt.`);
+    mapMsg(`Nummer ${curPin} gesetzt – jetzt die nächste Nummer wählen.`); curPin = null;   // keine Nummer mehr gewählt, damit nichts aus Versehen versetzt wird
   }
   save(); drawPins(); count();
 }
