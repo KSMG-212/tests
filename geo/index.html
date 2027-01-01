@@ -2532,10 +2532,19 @@ $("pages").addEventListener("click", e => {
   if (e.target.id === "zall") { setVB(V.slice()); return; }
   const g = e.target.closest("[data-go]"); if (g) { curPin = +g.dataset.go; drawPins(); $("k3").scrollIntoView({behavior: "smooth"}); return; }
 });
+/* Punkt-Staaten: Tippen in Fingernähe (16 Bildschirmpunkte, bei jedem Zoom) wählt den Kleinstaat, nicht das Land rundherum – Wunsch Lehrperson 01.01.27 */
+const MICRO = ["VAT", "SMR", "MCO", "LIE", "AND", "MLT"];
+function microAt(x, y){
+  const r = $("m3").getBoundingClientRect(), R = 16 * vb[2] / (r.width || 1);
+  let best = null, bd = Infinity;
+  for (const m of MICRO) { if (!PT3[m] && !A.cty[m]) continue; const p = middle(m); if (!p) continue; const d = Math.hypot(x - p[0], y - p[1]); if (d <= R && d < bd) { bd = d; best = m; } }
+  return best;
+}
 function tapMap(cx, cy, hit){
   if (st.done) return;
   const q = toMap(cx, cy), tol = 14 * vb[2] / V[2] + 2;
-  let iso = isoAt(q.x, q.y, tol, true);                 // Kleinstaat ganz in der Nähe?
+  let iso = microAt(q.x, q.y);                          // Punkt-Staat (San Marino, Vatikan, Monaco, Liechtenstein, Andorra, Malta) in Fingernähe?
+  if (!iso) iso = isoAt(q.x, q.y, tol, true);           // Kleinstaat ganz in der Nähe?
   if (!iso) iso = hit || isoAt(q.x, q.y, tol);          // sonst das sichtbar angetippte Land, im Meer das nächste
   if (!iso) { mapMsg("Kein Land getroffen – bitte direkt ins Land tippen oder mit + vergrössern."); return; }
   st.piso = st.piso || {};
