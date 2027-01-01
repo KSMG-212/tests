@@ -2534,10 +2534,16 @@ $("pages").addEventListener("click", e => {
 });
 /* Punkt-Staaten: Tippen in Fingernähe (16 Bildschirmpunkte, bei jedem Zoom) wählt den Kleinstaat, nicht das Land rundherum – Wunsch Lehrperson 01.01.27 */
 const MICRO = ["VAT", "SMR", "MCO", "LIE", "AND", "MLT"];
+/* Länder mit einer fest eingedruckten Nummer (1–14) sind gesperrt – man kann dort keine eigene Nummer setzen. Aus A.nums abgeleitet, gilt also auch für künftige Varianten (Wunsch Lehrperson 01.01.27) */
+let FIX = null;
+function fixedNr(iso){
+  if (!FIX) { FIX = {}; for (const n of A.nums) { const x = n.ax != null ? n.ax : n.x, y = n.ax != null ? n.ay : n.y, i = isoAt(x, y, 0) || isoAt(x, y, 8); if (i && !FIX[i]) FIX[i] = n.t; } }
+  return FIX[iso] || null;
+}
 function microAt(x, y){
   const r = $("m3").getBoundingClientRect(), R = 16 * vb[2] / (r.width || 1);
   let best = null, bd = Infinity;
-  for (const m of MICRO) { if (!PT3[m] && !A.cty[m]) continue; const p = middle(m); if (!p) continue; const d = Math.hypot(x - p[0], y - p[1]); if (d <= R && d < bd) { bd = d; best = m; } }
+  for (const m of MICRO) { if ((!PT3[m] && !A.cty[m]) || fixedNr(m)) continue; const p = middle(m); if (!p) continue; const d = Math.hypot(x - p[0], y - p[1]); if (d <= R && d < bd) { bd = d; best = m; } }
   return best;
 }
 function tapMap(cx, cy, hit){
@@ -2547,6 +2553,7 @@ function tapMap(cx, cy, hit){
   if (!iso) iso = isoAt(q.x, q.y, tol, true);           // Kleinstaat ganz in der Nähe?
   if (!iso) iso = hit || isoAt(q.x, q.y, tol);          // sonst das sichtbar angetippte Land, im Meer das nächste
   if (!iso) { mapMsg("Kein Land getroffen – bitte direkt ins Land tippen oder mit + vergrössern."); return; }
+  if (fixedNr(iso)) { mapMsg(`Hier steht schon die feste Nummer ${fixedNr(iso)}. Bitte ein anderes Land wählen.`); return; }
   st.piso = st.piso || {};
   const own = Object.keys(st.pins).find(n => ((st.piso[n]) || pinIso(st.pins[n])) === iso);
   if (own && +own === curPin) { delete st.pins[own]; delete st.piso[own]; mapMsg(`Nummer ${own} entfernt.`); }
